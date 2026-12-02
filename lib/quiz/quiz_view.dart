@@ -233,6 +233,7 @@ class QuizView extends StatelessWidget {
           children: [
             for (var i = 0; i < q.options.length; i++)
               _KidTile(
+                index: i,
                 text: q.options[i],
                 state: _optionState(i),
                 onTap: session.phase == QuizPhase.asking ? () => session.answer(i) : null,
@@ -298,6 +299,16 @@ class QuizView extends StatelessWidget {
 
 enum _OptState { idle, correct, wrong, dimmed }
 
+/// What a screen reader says for one answer, "Option A, the answer text", plus the result once it is known.
+String _optionLabel(int index, String text, _OptState state) {
+  final base = 'Option ${String.fromCharCode(65 + index)}, $text';
+  return switch (state) {
+    _OptState.correct => '$base, correct answer',
+    _OptState.wrong => '$base, your answer, wrong',
+    _ => base,
+  };
+}
+
 class _OptionTile extends StatelessWidget {
   const _OptionTile({required this.index, required this.text, required this.state, this.onTap, this.large = false});
   final int index;
@@ -317,10 +328,16 @@ class _OptionTile extends StatelessWidget {
       _OptState.dimmed => (lf.card, lf.border, lf.bg, lf.muted),
       _OptState.idle => (lf.card, lf.border, lf.bg, lf.text),
     };
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 200),
-      opacity: state == _OptState.dimmed ? 0.6 : 1,
-      child: Panel(
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: _optionLabel(index, text, state),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: state == _OptState.dimmed ? 0.6 : 1,
+        child: Panel(
         flat: true,
         onTap: onTap,
         color: bg,
@@ -344,13 +361,15 @@ class _OptionTile extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
 
 /// One big answer button for kids: a picture, a colour or a number.
 class _KidTile extends StatelessWidget {
-  const _KidTile({required this.text, required this.state, this.onTap});
+  const _KidTile({required this.index, required this.text, required this.state, this.onTap});
+  final int index;
   final String text;
   final _OptState state;
   final VoidCallback? onTap;
@@ -363,10 +382,16 @@ class _KidTile extends StatelessWidget {
       _OptState.wrong => (lf.dangerSoft, lf.danger),
       _ => (lf.card, lf.border),
     };
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 200),
-      opacity: state == _OptState.dimmed ? 0.45 : 1,
-      child: Panel(
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: _optionLabel(index, text, state),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: state == _OptState.dimmed ? 0.45 : 1,
+        child: Panel(
         flat: true,
         onTap: onTap,
         color: bg,
@@ -374,6 +399,7 @@ class _KidTile extends StatelessWidget {
         radius: 20,
         padding: EdgeInsets.zero,
         child: Center(child: Text(text, style: const TextStyle(fontSize: 58, height: 1.1, fontWeight: FontWeight.w700))),
+      ),
       ),
     );
   }
@@ -463,7 +489,13 @@ class _FeedbackState extends State<_Feedback> {
       if (!ok) 'Answer: ${q.correctText}',
       if (showExp && q.explanation != null && q.explanation!.isNotEmpty) q.explanation!,
     ];
-    return TweenAnimationBuilder<double>(
+    final spoken = '${ok ? 'Correct' : (session.timedOut ? "Time's up" : 'Wrong')}. ${lines.join('. ')}';
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      label: spoken,
+      excludeSemantics: true,
+      child: TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: Duration(milliseconds: ok ? 420 : 280),
       curve: ok ? Curves.easeOutBack : Curves.easeOut,
@@ -517,6 +549,7 @@ class _FeedbackState extends State<_Feedback> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
