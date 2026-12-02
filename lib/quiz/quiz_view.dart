@@ -338,29 +338,29 @@ class _OptionTile extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         opacity: state == _OptState.dimmed ? 0.6 : 1,
         child: Panel(
-        flat: true,
-        onTap: onTap,
-        color: bg,
-        borderColor: border,
-        radius: 14,
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: large ? 18 : 12),
-        child: Row(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: badgeBg, shape: BoxShape.circle, border: Border.all(color: lf.border)),
-              child: Text(String.fromCharCode(65 + index), style: TextStyle(fontWeight: FontWeight.w700, color: badgeFg)),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Text(text, style: TextStyle(fontSize: large ? 21 : 15.5, height: 1.3, fontWeight: large ? FontWeight.w600 : null))),
-            if (state == _OptState.correct) Icon(Icons.check_circle_rounded, color: lf.success),
-            if (state == _OptState.wrong) Icon(Icons.cancel_rounded, color: lf.danger),
-          ],
+          flat: true,
+          onTap: onTap,
+          color: bg,
+          borderColor: border,
+          radius: 14,
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: large ? 18 : 12),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 30,
+                height: 30,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: badgeBg, shape: BoxShape.circle, border: Border.all(color: lf.border)),
+                child: Text(String.fromCharCode(65 + index), style: TextStyle(fontWeight: FontWeight.w700, color: badgeFg)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(text, style: TextStyle(fontSize: large ? 21 : 15.5, height: 1.3, fontWeight: large ? FontWeight.w600 : null))),
+              if (state == _OptState.correct) Icon(Icons.check_circle_rounded, color: lf.success),
+              if (state == _OptState.wrong) Icon(Icons.cancel_rounded, color: lf.danger),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -392,14 +392,14 @@ class _KidTile extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         opacity: state == _OptState.dimmed ? 0.45 : 1,
         child: Panel(
-        flat: true,
-        onTap: onTap,
-        color: bg,
-        borderColor: border,
-        radius: 20,
-        padding: EdgeInsets.zero,
-        child: Center(child: Text(text, style: const TextStyle(fontSize: 58, height: 1.1, fontWeight: FontWeight.w700))),
-      ),
+          flat: true,
+          onTap: onTap,
+          color: bg,
+          borderColor: border,
+          radius: 20,
+          padding: EdgeInsets.zero,
+          child: Center(child: Text(text, style: const TextStyle(fontSize: 58, height: 1.1, fontWeight: FontWeight.w700))),
+        ),
       ),
     );
   }
@@ -499,60 +499,60 @@ class _FeedbackState extends State<_Feedback> {
       label: spoken,
       excludeSemantics: true,
       child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: ok ? 420 : 280),
-      curve: ok ? Curves.easeOutBack : Curves.easeOut,
-      builder: (context, v, child) => Opacity(
-        opacity: v.clamp(0, 1),
-        child: Transform.translate(
-          offset: Offset(0, 12 * (1 - v)),
-          child: Transform.scale(scale: ok ? 0.92 + 0.08 * v : 1, child: child),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Panel(
-          color: ok ? lf.successSoft : lf.dangerSoft,
-          borderColor: (ok ? lf.success : lf.danger).withValues(alpha: 0.35),
-          child: Row(
-            crossAxisAlignment: ok ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-            children: [
-              if (ok)
-                const HappyBuddy(size: 54)
-              else
-                Icon(Icons.info_rounded, color: lf.danger),
-              SizedBox(width: ok ? 14 : 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: ok
-                          ? TextStyle(fontFamily: kHand, fontSize: 30, height: 1.05, color: lf.success)
-                          : TextStyle(fontWeight: FontWeight.w700, color: lf.danger),
-                    ),
-                    if (streak != null) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(Icons.local_fire_department_rounded, size: 18, color: lf.warm),
-                          const SizedBox(width: 4),
-                          Text(streak, style: TextStyle(fontWeight: FontWeight.w800, color: lf.warm)),
-                        ],
-                      ),
-                    ],
-                    for (final l in lines) ...[
-                      const SizedBox(height: 4),
-                      Text(l, style: const TextStyle(height: 1.35)),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+        tween: Tween(begin: 0, end: 1),
+        duration: Duration(milliseconds: ok ? 420 : 280),
+        curve: ok ? Curves.easeOutBack : Curves.easeOut,
+        builder: (context, v, child) => Opacity(
+          opacity: v.clamp(0, 1),
+          child: Transform.translate(
+            offset: Offset(0, 12 * (1 - v)),
+            child: Transform.scale(scale: ok ? 0.92 + 0.08 * v : 1, child: child),
           ),
         ),
-      ),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Panel(
+              color: ok ? lf.successSoft : lf.dangerSoft,
+              borderColor: (ok ? lf.success : lf.danger).withValues(alpha: 0.35),
+              child: Row(
+                crossAxisAlignment: ok ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                children: [
+                  if (ok)
+                    const HappyBuddy(size: 54)
+                  else
+                    Icon(Icons.info_rounded, color: lf.danger),
+                  SizedBox(width: ok ? 14 : 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: ok
+                              ? TextStyle(fontFamily: kHand, fontSize: 30, height: 1.05, color: lf.success)
+                              : TextStyle(fontWeight: FontWeight.w700, color: lf.danger),
+                        ),
+                        if (streak != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(Icons.local_fire_department_rounded, size: 18, color: lf.warm),
+                              const SizedBox(width: 4),
+                              Text(streak, style: TextStyle(fontWeight: FontWeight.w800, color: lf.warm)),
+                            ],
+                          ),
+                        ],
+                        for (final l in lines) ...[
+                          const SizedBox(height: 4),
+                          Text(l, style: const TextStyle(height: 1.35)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
       ),
     );
   }
