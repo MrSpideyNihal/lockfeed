@@ -45,7 +45,7 @@
 2|BFS on a graph uses a|*Queue|Stack|Heap|Hash map
 2|DFS on a graph naturally uses a|*Stack (or recursion)|Queue|Priority queue|Array only
 2|Dijkstra's algorithm finds|*Shortest paths with non-negative weights|Minimum spanning tree|Topological order|Maximum flow
-2|Dijkstra's Algortith uses a|*Priority Queue|Monotonous Stack|Priority Stack|Monotonous Queue
+2|Dijkstra's Algortith uses a|*Priority Queue|Monotonic Stack|Priority Stack|Monotonic Queue|Src:https://stackoverflow.com/questions/12481256/why-does-dijkstras-algorithm-use-a-heap-priority-queue
 2|Which algorithm finds a minimum spanning tree?|*Kruskal's algorithm|Dijkstra's algorithm|Bellman–Ford|Floyd–Warshall
 3|Which algorithm handles negative edge weights and detects negative cycles?|*Bellman–Ford|Dijkstra|Prim|Kruskal
 2|A binary heap is commonly used to implement a|*Priority queue|Stack|Hash table|Trie
@@ -55,12 +55,12 @@
 3|Dynamic programming relies on|*Overlapping subproblems and optimal substructure|Random choices|Greedy choice only|Sorting first
 2|The time complexity of building a heap from n elements (heapify) is|*O(n)|O(n log n)|O(log n)|O(n²)
 2|Topological sorting applies to|*Directed acyclic graphs|Undirected graphs|Cyclic graphs|Complete graphs
-3|Which Data Structure used for finding Next Greater/Smaller Element?|*Monotonic Stack|Monotonic Queue|Monotonic Array|Monotonic List
-3|Fenwick Tree are also called?|*Binary Indexed Tree|Binary Instance Tree|Binary Inverted Tree|Binomial Index Tree
+3|Which Data Structure used for finding Next Greater/Smaller Element?|*Monotonic Stack|Monotonic Queue|Monotonic Array|Monotonic List|]https://www.geeksforgeeks.org/dsa/how-to-identify-and-solve-monotonic-stack-problems/
+3|Fenwick Tree are also called?|*Binary Indexed Tree|Binary Instance Tree|Binary Inverted Tree|Binomial Index Tree|https://www.geeksforgeeks.org/dsa/binary-indexed-tree-or-fenwick-tree-2/
 # CS fundamentals
 1|Which language does the Computer Understand?|*Binary|BASIC|C|Assembly
 1|What are the physical part of computer called?|*Hardware|Operating System|Software|Package
-1|What are mouse and keyboard also called?|*Peripheral Device|User Device|Hardware|Software
+1|What are mouse and keyboard termed?|*Peripheral Device|User Device|Output Device|Storage Device
 1|What does CPU stand for?|*Central Processing Unit|Central Program Unit|Computer Personal Unit|Core Processing Utility
 1|What does RAM stand for?|*Random Access Memory|Read Access Memory|Rapid Action Memory|Run All Memory
 2|1 byte equals how many bits?|*8|4|16|10
@@ -99,8 +99,8 @@
 2|Which JOIN returns only matching rows from both tables?|*INNER JOIN|LEFT JOIN|FULL OUTER JOIN|CROSS JOIN
 2|Which normal form removes partial dependencies?|*2NF|1NF|3NF|BCNF
 2|MongoDB is a|*Document database|Relational database|Graph database|Spreadsheet
-3|Which Normal Form eliminates Transitive Dependencies of non-key attributes on candidate key?|*Third Normal Form|Boyce-Codd Normal Form Only|1st Normal Form|2nd Normal Form
-3|Where are Actual Data Records/Pointers Stored in B+ Tree?|*Leaf Nodes|Every Node|Root Node|Internal Node
+3|Which Normal Form eliminates Transitive Dependencies of non-key attributes on candidate key?|*Third Normal Form|4th Normal Form|1st Normal Form|2nd Normal Form|https://en.wikipedia.org/wiki/Third_normal_form#Definition_of_third_normal_form
+3|Where are Actual Data Records/Pointers Stored in B+ Tree?|*Leaf Nodes|Every Node|Root Node|Internal Node|https://en.wikipedia.org/wiki/B%2B_tree#Intervals_in_internal_nodes
 # Git & tools
 1|What is Git?|*Version Control|Text Editor|Compiler|Code Storage
 1|Who created Git?|*Linus Torvalds|Dennis Ritchie|Terry Davis|James Gosling
@@ -114,10 +114,10 @@
 2|Which Linux command shows the current directory?|*pwd|ls|cd|whoami
 2|chmod 755 gives the owner|*Read, write and execute|Read only|Read and write|Execute only
 2|How to Resolve Merge Conflict?|*Manually Edit Files and Commit Change|Run git resolve|Delete the Conflicting Files|Reset the Repository to Previous State
-3|What does git rm --cached do?|*Remove Staged File but Present in Working|Delete File from Stage and Working|Deletes file from Remote|Removes file From Remote but not Working
-3|What does git archive command do?|*Create Archive of Repository|Archives Old Commits|Deletes Branches|Shows Archive Commits
-2|How to Rename Git Remote?|*git rename remote oldname newname|git remote rename oldname newname|git rename remote newname|git remote mv oldname newname
-3|What does git cherrypick command do?|*Apply Specific Commit to Branch|Delete Commit from History|Combine Multiple Branch|Reset Current Branch to Commit
+3|What does git rm --cached do?|*Remove Staged File but Present in Working|Delete File from Stage and Working|Deletes file from Remote|Removes file From Remote but not Working|https://git-scm.com/docs/git-rm#Documentation/git-rm.txt---cached
+3|What does git archive command do?|*Create Archive of Repository|Archives Old Commits|Deletes Branches|Shows Archive Commits|https://git-scm.com/docs/git-archive
+2|How to Rename Git Remote?|*git remote rename oldname newname|git rename remote oldname newname|git rename remote newname|git remote mv oldname newname
+3|What does git cherry-pick command do?|*Apply Specific Commit to Branch|Delete Commit from History|Combine Multiple Branch|Reset Current Branch to Commit|https://git-scm.com/docs/git-cherry-pick
 # OOP & languages
 2|Which OOP concept hides internal details behind an interface?|*Encapsulation|Inheritance|Polymorphism|Recursion
 2|Method overriding is an example of|*Runtime polymorphism|Compile-time polymorphism|Encapsulation|Abstraction only
@@ -139,4 +139,4 @@
 2|Which is a hashing algorithm?|*SHA-256|AES|RSA|JPEG
 2|AES is a|*Symmetric encryption algorithm|Asymmetric algorithm|Hash function|Compression format
 2|Public-key cryptography is also called|*Asymmetric cryptography|Symmetric cryptography|Hashing|Steganography
-3|What does PEAS Stand for in Agents?|*Performance Measure,Environment,Actuator,Sensor|Performance Gain,Environment,Actuator,Sensor|Performance Gain,Environment,Actuator,Semiconductor|Performance Gain,Energy Efficiency,Actuator,Sensor
+3|What does PEAS Stand for in Agents?|*Performance Measure,Environment,Actuator,Sensor|Performance Gain,Environment,Actuator,Sensor|Performance Gain,Environment,Actuator,Semiconductor|Performance Gain,Energy Efficiency,Actuator,Sensor|https://www.geeksforgeeks.org/artificial-intelligence/understanding-peas-in-artificial-intelligence/
