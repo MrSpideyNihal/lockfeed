@@ -87,9 +87,9 @@ void main() {
 
     expect(find.bySemanticsLabel('${labelFor(session, wrong)}, your answer, wrong'), findsOneWidget);
     expect(find.bySemanticsLabel('${labelFor(session, right)}, correct answer'), findsOneWidget);
-    final result = tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Wrong\.')));
+    final result = tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Wrong, the answer is ')));
     expect(result.flagsCollection.isLiveRegion, isTrue);
-    expect(result.label, contains('Answer: ${session.question.correctText}'));
+    expect(result.label, contains('the answer is ${session.question.correctText}'));
     handle.dispose();
   });
 
