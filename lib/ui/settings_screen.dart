@@ -27,6 +27,7 @@ import 'support_screen.dart';
 const kAppVersion = '2.0.3';
 const kSupportEmail = 'lockfeedsupport@gmail.com';
 const kPlayStoreUrl ='https://play.google.com/store/apps/details?id=com.lockfeed.myapp';
+const kSourceCodeUrl = 'https://github.com/MrSpideyNihal/lockfeed';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.status});
@@ -383,6 +384,11 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 _Tile(icon: Icons.privacy_tip_outlined, title: 'Privacy', onTap: () => _privacy(context)),
                 _Tile(icon: Icons.verified_outlined, title: 'Sources & disclaimer', onTap: () => openSources(context)),
+                _Tile(
+                  icon: Icons.code_rounded,
+                  title: 'Source code',
+                  onTap: () => launchUrl(Uri.parse(kSourceCodeUrl), mode: LaunchMode.externalApplication),
+                ),
                 _Tile(
                   icon: Icons.restart_alt_rounded,
                   iconColor: context.lf.danger,
