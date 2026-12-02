@@ -45,6 +45,7 @@
 2|BFS on a graph uses a|*Queue|Stack|Heap|Hash map
 2|DFS on a graph naturally uses a|*Stack (or recursion)|Queue|Priority queue|Array only
 2|Dijkstra's algorithm finds|*Shortest paths with non-negative weights|Minimum spanning tree|Topological order|Maximum flow
+2|Dijkstra's Algortith uses a|*Priority Queue|Monotonous Stack|Priority Stack|Monotonous Queue
 2|Which algorithm finds a minimum spanning tree?|*Kruskal's algorithm|Dijkstra's algorithm|Bellman–Ford|Floyd–Warshall
 3|Which algorithm handles negative edge weights and detects negative cycles?|*Bellman–Ford|Dijkstra|Prim|Kruskal
 2|A binary heap is commonly used to implement a|*Priority queue|Stack|Hash table|Trie
@@ -54,7 +55,12 @@
 3|Dynamic programming relies on|*Overlapping subproblems and optimal substructure|Random choices|Greedy choice only|Sorting first
 2|The time complexity of building a heap from n elements (heapify) is|*O(n)|O(n log n)|O(log n)|O(n²)
 2|Topological sorting applies to|*Directed acyclic graphs|Undirected graphs|Cyclic graphs|Complete graphs
+3|Which Data Structure used for finding Next Greater/Smaller Element?|*Monotonic Stack|Monotonic Queue|Monotonic Array|Monotonic List
+3|Fenwick Tree are also called?|*Binary Indexed Tree|Binary Instance Tree|Binary Inverted Tree|Binomial Index Tree
 # CS fundamentals
+1|Which language does the Computer Understand?|*Binary|BASIC|C|Assembly
+1|What are the physical part of computer called?|*Hardware|Operating System|Software|Package
+1|What are mouse and keyboard also called?|*Peripheral Device|User Device|Hardware|Software
 1|What does CPU stand for?|*Central Processing Unit|Central Program Unit|Computer Personal Unit|Core Processing Utility
 1|What does RAM stand for?|*Random Access Memory|Read Access Memory|Rapid Action Memory|Run All Memory
 2|1 byte equals how many bits?|*8|4|16|10
@@ -67,6 +73,7 @@
 2|Which scheduling algorithm can cause starvation?|*Shortest Job First|Round Robin|FCFS|FIFO
 2|A compiler translates|*Whole source code into machine code before running|One line at a time while running|Machine code to source|Bytecode to source
 # Networking & web
+1|What does WWW Stand for?|*World Wide Web|Web World Wide|World Wide Warehouse|World Wide View
 2|What does HTTP stand for?|*HyperText Transfer Protocol|High Transfer Text Protocol|Hyper Terminal Transfer Protocol|Host Text Transfer Program
 2|Which port does HTTPS use by default?|*443|80|21|22
 2|Which port does SSH use by default?|*22|21|25|443
@@ -82,7 +89,9 @@
 2|Which OSI layer handles routing?|*Network layer|Transport layer|Data link layer|Session layer
 2|CSS is used for|*Styling web pages|Database queries|Server logic|Version control
 # Databases
+1|What does DBMS Stand for?|*Data Base Management System|Data Branch Management System|Data Body Management Software|Data Base Management Software
 2|What does SQL stand for?|*Structured Query Language|Simple Query Language|Sequential Query Logic|Standard Question Language
+2|What does DML Stand for?|*Data Manipulation Language|Data Management Language|Data Monitoring Language|Data Machine Language
 2|Which SQL command removes all rows but keeps the table?|*TRUNCATE|DROP|DELETE TABLE|REMOVE
 2|Which SQL clause filters groups after GROUP BY?|*HAVING|WHERE|ORDER BY|LIMIT
 2|A primary key must be|*Unique and not null|Unique but may be null|Repeated|A foreign key
@@ -90,7 +99,12 @@
 2|Which JOIN returns only matching rows from both tables?|*INNER JOIN|LEFT JOIN|FULL OUTER JOIN|CROSS JOIN
 2|Which normal form removes partial dependencies?|*2NF|1NF|3NF|BCNF
 2|MongoDB is a|*Document database|Relational database|Graph database|Spreadsheet
+3|Which Normal Form eliminates Transitive Dependencies of non-key attributes on candidate key?|*Third Normal Form|Boyce-Codd Normal Form Only|1st Normal Form|2nd Normal Form
+3|Where are Actual Data Records/Pointers Stored in B+ Tree?|*Leaf Nodes|Every Node|Root Node|Internal Node
 # Git & tools
+1|What is Git?|*Version Control|Text Editor|Compiler|Code Storage
+1|Who created Git?|*Linus Torvalds|Dennis Ritchie|Terry Davis|James Gosling
+1|What is a Commit?|*Snapshot of Changes|Branch|Remote Repository|Bug Fix
 2|Which command creates a new Git repository?|*git init|git start|git new|git create
 2|Which command shows changes not yet staged?|*git diff|git log|git status -v only|git show
 2|Which command uploads local commits to a remote?|*git push|git pull|git fetch|git commit
@@ -99,6 +113,11 @@
 2|Which Linux command lists files in a directory?|*ls|cd|pwd|cat
 2|Which Linux command shows the current directory?|*pwd|ls|cd|whoami
 2|chmod 755 gives the owner|*Read, write and execute|Read only|Read and write|Execute only
+2|How to Resolve Merge Conflict?|*Manually Edit Files and Commit Change|Run git resolve|Delete the Conflicting Files|Reset the Repository to Previous State
+3|What does git rm --cached do?|*Remove Staged File but Present in Working|Delete File from Stage and Working|Deletes file from Remote|Removes file From Remote but not Working
+3|What does git archive command do?|*Create Archive of Repository|Archives Old Commits|Deletes Branches|Shows Archive Commits
+2|How to Rename Git Remote?|*git rename remote oldname newname|git remote rename oldname newname|git rename remote newname|git remote mv oldname newname
+3|What does git cherrypick command do?|*Apply Specific Commit to Branch|Delete Commit from History|Combine Multiple Branch|Reset Current Branch to Commit
 # OOP & languages
 2|Which OOP concept hides internal details behind an interface?|*Encapsulation|Inheritance|Polymorphism|Recursion
 2|Method overriding is an example of|*Runtime polymorphism|Compile-time polymorphism|Encapsulation|Abstraction only
@@ -120,3 +139,4 @@
 2|Which is a hashing algorithm?|*SHA-256|AES|RSA|JPEG
 2|AES is a|*Symmetric encryption algorithm|Asymmetric algorithm|Hash function|Compression format
 2|Public-key cryptography is also called|*Asymmetric cryptography|Symmetric cryptography|Hashing|Steganography
+3|What does PEAS Stand for in Agents?|*Performance Measure,Environment,Actuator,Sensor|Performance Gain,Environment,Actuator,Sensor|Performance Gain,Environment,Actuator,Semiconductor|Performance Gain,Energy Efficiency,Actuator,Sensor
