@@ -13,7 +13,7 @@ import 'piano_view.dart';
 import 'session.dart';
 
 /// Question + answers + feedback. The parent supplies the bottom action.
-class QuizView extends StatelessWidget {
+class QuizView extends StatefulWidget {
   const QuizView({
     super.key,
     required this.session,
@@ -36,11 +36,37 @@ class QuizView extends StatelessWidget {
   final double? progress;
 
   @override
+  State<QuizView> createState() => _QuizViewState();
+}
+
+class _QuizViewState extends State<QuizView> {
+  final ScrollController _scroll = ScrollController();
+  QuizPhase _phase = QuizPhase.asking;
+
+  QuizSession get session => widget.session;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: session,
       builder: (context, _) {
         final q = session.question;
+        // A tall question leaves the result panel below the fold, where the lazy
+        // list never builds it and TalkBack never announces it: scroll to it.
+        if (session.phase != QuizPhase.asking && _phase == QuizPhase.asking) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _scroll.positions.length != 1) return;
+            _scroll.animateTo(_scroll.position.maxScrollExtent,
+                duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+          });
+        }
+        _phase = session.phase;
         final lf = context.lf;
         final cat = categoryById(q.category);
         return Column(
@@ -49,16 +75,16 @@ class QuizView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(4, 4, 16, 0),
               child: Row(
                 children: [
-                  IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded)),
+                  IconButton(onPressed: widget.onBack, icon: const Icon(Icons.arrow_back_rounded)),
                   Expanded(
                     child: GestureDetector(
-                      onTap: session.phase == QuizPhase.asking ? onTitleTap : null,
+                      onTap: session.phase == QuizPhase.asking ? widget.onTitleTap : null,
                       child: Row(
                         children: [
                           Flexible(
-                            child: Text(title, style: context.tt.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            child: Text(widget.title, style: context.tt.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
                           ),
-                          if (onTitleTap != null && session.phase == QuizPhase.asking) ...[
+                          if (widget.onTitleTap != null && session.phase == QuizPhase.asking) ...[
                             const SizedBox(width: 6),
                             Icon(Icons.swap_horiz_rounded, size: 18, color: lf.muted),
                           ],
@@ -71,7 +97,7 @@ class QuizView extends StatelessWidget {
                 ],
               ),
             ),
-            if (progress != null)
+            if (widget.progress != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                 child: Row(
@@ -80,7 +106,7 @@ class QuizView extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(8),
                         child: TweenAnimationBuilder<double>(
-                          tween: Tween(end: progress!),
+                          tween: Tween(end: widget.progress!),
                           duration: const Duration(milliseconds: 400),
                           builder: (_, v, _) => LinearProgressIndicator(
                             value: v,
@@ -90,9 +116,9 @@ class QuizView extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (progressLabel != null) ...[
+                    if (widget.progressLabel != null) ...[
                       const SizedBox(width: 12),
-                      Text(progressLabel!, style: TextStyle(color: lf.muted, fontSize: 12, fontWeight: FontWeight.w600)),
+                      Text(widget.progressLabel!, style: TextStyle(color: lf.muted, fontSize: 12, fontWeight: FontWeight.w600)),
                     ],
                   ],
                 ),
@@ -111,6 +137,7 @@ class QuizView extends StatelessWidget {
                   ),
                 ),
                 child: ListView(
+                  controller: _scroll,
                   key: ValueKey('${q.id}#${session.asked}'),
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                   children: [
@@ -145,7 +172,7 @@ class QuizView extends StatelessWidget {
             ),
             SafeArea(
               top: false,
-              child: Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), child: footer(context)),
+              child: Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 12), child: widget.footer(context)),
             ),
           ],
         );
@@ -492,7 +519,14 @@ class _FeedbackState extends State<_Feedback> {
     final head = ok
         ? 'Correct'
         : '${session.timedOut ? "Time's up" : 'Wrong'}, the answer is ${q.correctText}';
-    final spoken = [head, ...lines.where((l) => !l.startsWith('Answer: ')), ?streak].join('. ');
+    // Only the generated answer line is left out (head already says it); a typed
+    // explanation must always be read, even one that starts with "Answer: ".
+    final spoken = [
+      head,
+      if (ok) _line,
+      if (showExp && q.explanation != null && q.explanation!.isNotEmpty) q.explanation!,
+      ?streak,
+    ].join('. ');
     return Semantics(
       liveRegion: true,
       container: true,

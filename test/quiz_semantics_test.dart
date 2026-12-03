@@ -109,6 +109,51 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('an explanation starting with "Answer: " is still read out', (tester) async {
+    final handle = tester.ensureSemantics();
+    const tricky = Question(
+      id: 'test:semantics-answer-prefix',
+      category: 'science',
+      prompt: 'Which planet is closest to the Sun?',
+      options: ['Venus', 'Mercury', 'Mars', 'Earth'],
+      answer: 1,
+      explanation: 'Answer: Mercury, because it orbits closest to the Sun.',
+    );
+    final session = await pumpQuiz(tester, q: tricky);
+    final right = session.question.answer;
+    final wrong = right == 0 ? 1 : 0;
+
+    await tester.tap(find.bySemanticsLabel(labelFor(session, wrong)));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final result = tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Wrong, the answer is ')));
+    expect(result.label, contains('Answer: Mercury, because it orbits closest to the Sun.'));
+    handle.dispose();
+  });
+
+  testWidgets('a tall question still announces the result', (tester) async {
+    final handle = tester.ensureSemantics();
+    // Enough options that the feedback panel only exists far below the fold.
+    const tall = Question(
+      id: 'test:semantics-tall',
+      category: 'science',
+      prompt: 'Which of these is the right one?',
+      options: ['Right', 'W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8', 'W9', 'W10', 'W11', 'W12', 'W13'],
+      answer: 0,
+    );
+    final session = await pumpQuiz(tester, q: tall);
+
+    // Answer straight through the session: the right option is shuffled and may
+    // sit off screen, where tap() cannot reach it.
+    session.answer(session.question.answer);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.bySemanticsLabel(RegExp(r'^Correct\.')), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('the big kids buttons are read the same way', (tester) async {
     final handle = tester.ensureSemantics();
     const kids = Question(
