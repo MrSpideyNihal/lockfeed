@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -175,6 +177,11 @@ object DailySummary {
 }
 
 class DailySummaryReceiver : BroadcastReceiver() {
+    private companion object {
+        /** How long the boot broadcast is held so the delayed service start can finish. */
+        const val BOOT_HOLD_MS = 3_000L
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             DailySummary.ACTION_SHOW -> {
@@ -183,6 +190,16 @@ class DailySummaryReceiver : BroadcastReceiver() {
             }
             UsageLockService.ACTION_WATCHDOG -> UsageLockService.ensure(context)
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                // goAsync: on Android 15+ the lock starts through a short-lived 1-pixel overlay
+                // (startForegroundService only fires ~300 ms after onReceive returns). Once
+                // onReceive returns the process can be cached or frozen before that delayed start
+                // runs; holding the broadcast until then keeps it alive in between. Defensive
+                // hardening - the delay measured on a OnePlus/OxygenOS 15 was the OS delivering
+                // the broadcast late, not this gap.
+                val pending = goAsync()
+                // Posted first so finish() still runs if the work below throws. The delay covers
+                // the overlay path's internal waits (300 ms start + 1.5 s removal).
+                Handler(Looper.getMainLooper()).postDelayed({ pending.finish() }, BOOT_HOLD_MS)
                 DailySummary.schedule(context)
                 LockWidget.refresh(context)
                 UsageLockService.ensure(context)
