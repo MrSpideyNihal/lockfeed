@@ -149,13 +149,31 @@ void main() {
     // the Contributors tile never gets laid out in tests and can't be hit-tested. Invoke its
     // onTap directly: this still proves the tile exists in Help and opens the screen.
     final tile = tester.widget<ListTile>(find.ancestor(of: find.text('Contributors'), matching: find.byType(ListTile)));
+    // The swallows above only cover building the settings screen. Restore the real error
+    // handler before opening the Contributors screen so its own errors still fail the test.
+    FlutterError.onError = prevOnError;
     tile.onTap!();
     // The bundled contributors.json loads through the real asset I/O, which fake async never finishes.
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await pumpFrames(tester);
 
+    // The settings screen's aborted layout (the width assert above) leaves its render tree
+    // dirty, and the next semantics flush reports _needsLayout / parentDataDirty even after
+    // the new route is up. Consume those known leftovers and fail on anything else, so real
+    // errors from the Contributors screen are never hidden.
+    Object? leftover;
+    while ((leftover = tester.takeException()) != null) {
+      final msg = leftover.toString();
+      expect(
+        msg.contains('RenderBox was not laid out') || msg.contains('_needsLayout') || msg.contains('parentDataDirty'),
+        isTrue,
+        reason: 'unexpected error after opening the Contributors screen: $msg',
+      );
+    }
+
     expect(find.byType(ContributorsScreen), findsOneWidget);
     expect(find.text('Atul Upadhyay (@atul-upadhyay-7)'), findsOneWidget);
-    expect(find.text('Sarthak Patil (@SarthakPatil18)'), findsOneWidget);
+    expect(find.text('@Rudra-RNC'), findsOneWidget);
+    expect(find.text('@SarthakPatil18'), findsOneWidget);
   });
 }
