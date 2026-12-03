@@ -23,6 +23,10 @@ void main() {
   );
 
   Future<QuizSession> pumpQuiz(WidgetTester tester, {Question q = question}) async {
+    // A phone-sized screen, so the bottom row of the big kids tiles is on screen and tap() can reach it.
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
     final store = await Store.load();
     // compute() inside load() is a real isolate, which fake async never finishes.
@@ -90,6 +94,18 @@ void main() {
     final result = tester.getSemantics(find.bySemanticsLabel(RegExp(r'^Wrong, the answer is ')));
     expect(result.flagsCollection.isLiveRegion, isTrue);
     expect(result.label, contains('the answer is ${session.question.correctText}'));
+    handle.dispose();
+  });
+
+  testWidgets('the streak line is part of the spoken result', (tester) async {
+    final handle = tester.ensureSemantics();
+    final session = await pumpQuiz(tester);
+    session.streak = 1; // the next right answer makes it 2 in a row
+
+    await tester.tap(find.bySemanticsLabel(labelFor(session, session.question.answer)));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.bySemanticsLabel(RegExp(r'^Correct\..*2 in a row!$')), findsOneWidget);
     handle.dispose();
   });
 

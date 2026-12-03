@@ -492,7 +492,7 @@ class _FeedbackState extends State<_Feedback> {
     final head = ok
         ? 'Correct'
         : '${session.timedOut ? "Time's up" : 'Wrong'}, the answer is ${q.correctText}';
-    final spoken = [head, ...lines.where((l) => !l.startsWith('Answer: '))].join('. ');
+    final spoken = [head, ...lines.where((l) => !l.startsWith('Answer: ')), ?streak].join('. ');
     return Semantics(
       liveRegion: true,
       container: true,
