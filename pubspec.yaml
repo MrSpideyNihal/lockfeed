@@ -68,6 +68,7 @@ flutter:
     - assets/q/
     - assets/brand/logo.png
     - assets/audio/piano/
+    - assets/contributors.json
   fonts:
     # Noto Sans Symbols 2 (SIL OFL 1.1), subset to the 12 chess pieces. See assets/fonts/OFL-*.txt
     - family: ChessPieces

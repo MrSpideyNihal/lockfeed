@@ -20,6 +20,7 @@ import 'custom_questions.dart';
 import 'home.dart';
 import 'interests_screen.dart';
 import 'onboarding.dart';
+import 'contributors_screen.dart';
 import 'sources_screen.dart';
 import 'parent_pin.dart';
 import 'support_screen.dart';
@@ -384,6 +385,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 _Tile(icon: Icons.privacy_tip_outlined, title: 'Privacy', onTap: () => _privacy(context)),
                 _Tile(icon: Icons.verified_outlined, title: 'Sources & disclaimer', onTap: () => openSources(context)),
+                _Tile(icon: Icons.groups_outlined, title: 'Contributors', onTap: () => openContributors(context)),
                 _Tile(
                   icon: Icons.code_rounded,
                   title: 'Source code',
