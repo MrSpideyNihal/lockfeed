@@ -53,6 +53,8 @@ class UsageLockService : Service() {
     private var trackedPkg: String? = null
     private var trackedSince = 0L
     private var trackedDay = 0
+    /** The quiz overlay is covering [trackedPkg], so the stretch since [trackedSince] is not app use. */
+    private var quizCovered = false
     private var screenOffAt = 0L
     @Volatile private var screenOn = true
     private var reelSince = 0L
@@ -260,11 +262,10 @@ class UsageLockService : Service() {
     /** The same app is still in front: an unlock may have run out, and the Reels estimate ticks. */
     private fun stillOpen(pkg: String) {
         if (pkg == packageName) return
-        if (needsQuiz(pkg)) {
-            gate(pkg)
-            return
-        }
+        if (needsQuiz(pkg)) gate(pkg)
+        // The overlay covers the app without a new app in front, so the visit has to be cut here.
         saveRunningSession()
+        if (needsQuiz(pkg)) return
         estimateReels(pkg)
         // Keep Buddy on screen and his minutes current (show() does nothing when nothing changed).
         if (pkg in REEL_APPS) showBuddy()
@@ -287,6 +288,7 @@ class UsageLockService : Service() {
         }
         if (store.overlayGate && !store.overlayBroken) {
             blocker.show(pkg, LockActivity.labelFor(this, pkg))
+            saveRunningSession()
             return
         }
         try {
@@ -308,6 +310,8 @@ class UsageLockService : Service() {
                     }
                     blocker.show(pkg, LockActivity.labelFor(this, pkg))
                 }
+                // The show happens 2.5 s after the poll. Cut the visit now, not on the next one.
+                saveRunningSession()
             }
         }, 2_500)
     }
@@ -318,7 +322,9 @@ class UsageLockService : Service() {
         if (pkg == trackedPkg) return
         val now = SystemClock.elapsedRealtime()
         val previous = front
-        trackedPkg?.let { store.addUsage(it, now - trackedSince, open = false) }
+        noteUsage(now, force = true)
+        trackedPkg = null
+        quizCovered = false
         store.livePkg = null
         if (pkg in store.lockedApps) {
             trackedPkg = pkg
@@ -327,28 +333,53 @@ class UsageLockService : Service() {
             if (previous != packageName) store.addUsage(pkg, 0, open = true)
             store.liveSince = now
             store.livePkg = pkg
-        } else {
-            trackedPkg = null
         }
     }
 
     /** Saves time in the open locked app once a minute, so a killed process or midnight doesn't lose it. */
     private fun saveRunningSession() {
-        val p = trackedPkg ?: return
-        val now = SystemClock.elapsedRealtime()
         val dayChanged = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR) != trackedDay
-        if (now - trackedSince < 60_000L && !dayChanged) return
-        // Time spent behind the overlay quiz is not app use.
-        if (blocker.pkg != p) store.addUsage(p, now - trackedSince, open = false)
-        trackedSince = now
-        trackedDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
-        store.liveSince = now
+        noteUsage(SystemClock.elapsedRealtime(), force = dayChanged)
+    }
+
+    /**
+     * Records the unsaved stretch of [trackedPkg]. The quiz overlay does not count, and it is not added
+     * later when the overlay closes. While it is up, the live total used for daily limits is paused too.
+     */
+    private fun noteUsage(now: Long, force: Boolean) {
+        val pkg = trackedPkg ?: return
+        val split = UsageVisit.step(
+            UsageVisit.State(trackedSince, quizCovered),
+            now,
+            quizCovering(),
+            force,
+            60_000L,
+        )
+        if (split.countedMs > 0) store.addUsage(pkg, split.countedMs, open = false)
+        val moved = split.state.since != trackedSince || split.state.covered != quizCovered
+        trackedSince = split.state.since
+        quizCovered = split.state.covered
+        if (quizCovered) {
+            store.livePkg = null
+        } else if (moved) {
+            store.livePkg = pkg
+            store.liveSince = trackedSince
+        }
+        if (moved) trackedDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+    }
+
+    /** The overlay quiz (or the plain cover) is what's on screen, not the locked app. */
+    private fun quizCovering(): Boolean {
+        if (!::blocker.isInitialized) return false
+        val pkg = trackedPkg ?: return false
+        return blocker.pkg == pkg
     }
 
     private fun endTracking() {
-        store.livePkg = null
-        trackedPkg?.let { store.addUsage(it, SystemClock.elapsedRealtime() - trackedSince, open = false) }
+        noteUsage(SystemClock.elapsedRealtime(), force = true)
         trackedPkg = null
+        quizCovered = false
+        store.livePkg = null
     }
 
     // ── Buddy: time in scroll apps today, and the Reels estimate for Stats ──

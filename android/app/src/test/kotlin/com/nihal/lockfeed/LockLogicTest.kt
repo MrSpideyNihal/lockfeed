@@ -100,6 +100,99 @@ class LockLogicTest {
         assertNull(p.update(null, 0, home, homes, mapOf(home to 14_000L), homeLeft = true))
     }
 
+    private val minute = 60_000L
+
+    /** Walks one visit. Each step is (now, overlay covering the app, leave or midnight). */
+    private fun visit(vararg steps: Triple<Long, Boolean, Boolean>): Pair<Long, UsageVisit.State> {
+        var state = UsageVisit.State(since = 0L, covered = false)
+        var counted = 0L
+        for ((now, covering, force) in steps) {
+            val split = UsageVisit.step(state, now, covering, force, minute)
+            counted += split.countedMs
+            state = split.state
+        }
+        return counted to state
+    }
+
+    @Test fun normalUseIsCountedOnceAMinuteAndWhenLeaving() {
+        val early = UsageVisit.step(UsageVisit.State(0L, false), 30_000L, covering = false, force = false, minute)
+        assertEquals(0L, early.countedMs)
+        assertEquals(0L, early.state.since)
+        val saved = UsageVisit.step(early.state, 60_000L, covering = false, force = false, minute)
+        assertEquals(60_000L, saved.countedMs)
+        assertEquals(60_000L, saved.state.since)
+        val left = UsageVisit.step(saved.state, 75_000L, covering = false, force = true, minute)
+        assertEquals(15_000L, left.countedMs)
+        assertEquals(75_000L, left.countedMs + saved.countedMs)
+    }
+
+    @Test fun quizOverlayTimeIsNotCounted() {
+        val (counted, state) = visit(
+            Triple(20_000L, true, false),
+            Triple(50_000L, true, true),
+        )
+        assertEquals(20_000L, counted)
+        assertTrue(state.covered)
+        assertEquals(50_000L, state.since)
+    }
+
+    @Test fun useBeforeTheQuizIsKeptAndUseAfterItCounts() {
+        val (counted, state) = visit(
+            Triple(10_000L, true, false),
+            Triple(40_000L, false, false),
+            Triple(55_000L, false, true),
+        )
+        assertEquals(25_000L, counted)
+        assertFalse(state.covered)
+        assertEquals(55_000L, state.since)
+    }
+
+    @Test fun openingAndClosingTheQuizDoesNotCountItTwice() {
+        val (counted, _) = visit(
+            Triple(10_000L, true, false),
+            Triple(12_000L, true, false),
+            Triple(30_000L, true, false),
+            Triple(30_000L, false, false),
+            Triple(30_000L, false, true),
+            Triple(45_000L, true, false),
+            Triple(45_000L, false, false),
+            Triple(50_000L, false, true),
+        )
+        // 10s before the first quiz, plus 15s between the quizzes, plus 5s after the second.
+        assertEquals(30_000L, counted)
+    }
+
+    @Test fun aMinuteCheckpointBehindTheQuizDoesNotBringThatTimeBack() {
+        val (counted, state) = visit(
+            Triple(5_000L, true, false),
+            Triple(70_000L, true, false),
+            Triple(80_000L, false, false),
+            Triple(80_000L, false, true),
+        )
+        assertEquals(5_000L, counted)
+        assertEquals(80_000L, state.since)
+        assertFalse(state.covered)
+    }
+
+    @Test fun aBackwardsClockAddsNothing() {
+        val start = UsageVisit.State(since = 40_000L, covered = false)
+        val split = UsageVisit.step(start, 39_000L, covering = true, force = true, minute)
+        assertEquals(0L, split.countedMs)
+        assertEquals(start, split.state)
+        val covered = UsageVisit.State(since = 40_000L, covered = true)
+        val still = UsageVisit.step(covered, 30_000L, covering = false, force = true, minute)
+        assertEquals(0L, still.countedMs)
+        assertEquals(covered, still.state)
+    }
+
+    @Test fun midnightSavesAShortVisitButNotTheQuizOnTopOfIt() {
+        val open = UsageVisit.step(UsageVisit.State(0L, false), 5_000L, covering = false, force = true, minute)
+        assertEquals(5_000L, open.countedMs)
+        val underQuiz = UsageVisit.step(UsageVisit.State(0L, true), 5_000L, covering = true, force = true, minute)
+        assertEquals(0L, underQuiz.countedMs)
+        assertEquals(5_000L, underQuiz.state.since)
+    }
+
     @Test fun scheduleWindowWrapsPastMidnight() {
         val night = 22 * 60
         val morning = 7 * 60
