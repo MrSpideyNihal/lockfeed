@@ -177,6 +177,6 @@ void main() {
     expect(find.byType(ContributorsScreen), findsOneWidget);
     expect(find.text('Atul Upadhyay (@atul-upadhyay-7)'), findsOneWidget);
     expect(find.text('@Rudra-RNC'), findsOneWidget);
-    expect(find.text('@SarthakPatil18'), findsOneWidget);
+    expect(find.text('Sarthak Patil (@SarthakPatil18)'), findsOneWidget);
   });
 }
