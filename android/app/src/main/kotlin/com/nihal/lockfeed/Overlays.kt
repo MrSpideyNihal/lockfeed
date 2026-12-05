@@ -582,7 +582,14 @@ class BlockOverlay(
     fun show(pkg: String, label: String) {
         if (root != null && this.pkg == pkg) return
         dismiss()
-        val engine = try { LockEngine.ensure(service) } catch (_: Throwable) { return }
+        // No engine, no overlay quiz. The plain cover needs neither, so the app is still locked (see below).
+        val engine = try { LockEngine.ensure(service) } catch (_: Throwable) { null }
+        if (engine == null) {
+            showNative(pkg, label)
+            // showNative changed who owns the cover, and dismiss() above said nobody did. Tell the service.
+            onCoverChanged()
+            return
+        }
         LockActivity.target = pkg
         // The quiz may already be on its way for this app; the Dart side ignores a repeat for the same app.
         LockEngine.notifyTarget(pkg, label)
@@ -617,6 +624,9 @@ class BlockOverlay(
             view = null
             firstFrame = false
             this.pkg = null
+            // Nothing was drawn: the app underneath is open, so cover it with the plain screen. If that fails
+            // too there is no third path, and the used time stays cut as it is now.
+            showNative(pkg, label)
             onCoverChanged()
         }
     }
@@ -716,7 +726,8 @@ class BlockOverlay(
     companion object {
         private var active: WeakReference<BlockOverlay>? = null
 
-        val isShowing: Boolean get() = active?.get()?.showing == true
+        /** The overlay quiz is on screen. The plain native cover does not count: it owns no Flutter view. */
+        val isShowing: Boolean get() = active?.get()?.let { it.showing && it.view != null } == true
 
         /** The quiz finished (answered, or "not now"): take the overlay down. */
         fun closeActive() {
