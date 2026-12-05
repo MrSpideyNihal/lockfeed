@@ -522,6 +522,8 @@ class BlockOverlay(
     private val service: Service,
     /** The overlay quiz drew nothing in time (called with the guarded package). */
     private val onBroken: (String) -> Unit = {},
+    /** Ownership or a first frame changed. Called after [pkg] and [drawn] are updated. */
+    private val onCoverChanged: () -> Unit = {},
 ) {
     private val wm = service.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val handler = Handler(Looper.getMainLooper())
@@ -532,13 +534,18 @@ class BlockOverlay(
     var pkg: String? = null
         private set
 
+    /** Flutter has drawn into this overlay. A native cover has no frame, so this stays false. */
+    val drawn: Boolean get() = firstFrame
+
     val showing: Boolean get() = root != null
 
     private val frameListener = object : FlutterUiDisplayListener {
         override fun onFlutterUiDisplayed() {
+            if (firstFrame) return
             firstFrame = true
             loading?.visibility = View.GONE
             LockStore.get(service).overlayMisses = 0
+            onCoverChanged()
         }
 
         override fun onFlutterUiNoLongerDisplayed() {}
@@ -594,19 +601,23 @@ class BlockOverlay(
         try {
             wm.addView(box, params())
             firstFrame = false
+            // Set before attach: a first frame during attach must already name this app.
+            this.pkg = pkg
             fv.addOnFirstFrameRenderedListener(frameListener)
             fv.attachToFlutterEngine(engine)
             engine.lifecycleChannel.appIsResumed()
             view = fv
             root = box
             loading = wait
-            this.pkg = pkg
             active = WeakReference(this)
             handler.postDelayed(frameCheck, 5000)
         } catch (_: Throwable) {
             quietly("removeView") { wm.removeView(box) }
             root = null
+            view = null
+            firstFrame = false
             this.pkg = null
+            onCoverChanged()
         }
     }
 
@@ -690,6 +701,7 @@ class BlockOverlay(
         view = null
         loading = null
         pkg = null
+        firstFrame = false
         if (v != null) {
             quietlyAny("removeOnFirstFrameRenderedListener") { v.removeOnFirstFrameRenderedListener(frameListener) }
             // Tell the quiz it went away (Home, another app): it pauses the clock and counts the exit.
@@ -697,6 +709,8 @@ class BlockOverlay(
             quietlyAny("detachFromFlutterEngine") { v.detachFromFlutterEngine() }
         }
         quietly("removeView") { wm.removeView(r) }
+        // At this instant, not on the next poll. A later poll would treat use after dismissal as quiz time.
+        onCoverChanged()
     }
 
     companion object {

@@ -128,7 +128,11 @@ class UsageLockService : Service() {
         store = LockStore.get(this)
         usm = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         island = IslandOverlay(this)
-        blocker = BlockOverlay(this) { pkg -> if (front == pkg && needsQuiz(pkg)) LockActivity.show(this, pkg) }
+        blocker = BlockOverlay(
+            this,
+            onBroken = { pkg -> if (front == pkg && needsQuiz(pkg)) LockActivity.show(this, pkg) },
+            onCoverChanged = { noteUsage(SystemClock.elapsedRealtime(), force = false) },
+        )
         startInForeground()
         store.serviceEverStarted = true
         // A new app version tries the normal quiz screen again (one slow start must not stick for ever).
@@ -343,8 +347,10 @@ class UsageLockService : Service() {
     }
 
     /**
-     * Records the unsaved stretch of [trackedPkg]. The quiz overlay does not count, and it is not added
-     * later when the overlay closes. While it is up, the live total used for daily limits is paused too.
+     * Records the unsaved stretch of [trackedPkg]. Time under a quiz overlay that has actually drawn does
+     * not count, and it is not added later when that overlay closes. While it is up, the live total used
+     * for daily limits is paused too. A window that was only added, or the plain native cover, does not
+     * pause this.
      */
     private fun noteUsage(now: Long, force: Boolean) {
         val pkg = trackedPkg ?: return
@@ -368,11 +374,15 @@ class UsageLockService : Service() {
         if (moved) trackedDay = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
     }
 
-    /** The overlay quiz (or the plain cover) is what's on screen, not the locked app. */
+    /**
+     * True only after the Flutter quiz has drawn over the tracked app. Owning the window is not enough:
+     * the system can keep the app on screen. The plain native cover has no frame, so it does not pause
+     * the visit either.
+     */
     private fun quizCovering(): Boolean {
         if (!::blocker.isInitialized) return false
         val pkg = trackedPkg ?: return false
-        return blocker.pkg == pkg
+        return UsageVisit.overlayDrawnOver(blocker.pkg, pkg, blocker.drawn)
     }
 
     private fun endTracking() {

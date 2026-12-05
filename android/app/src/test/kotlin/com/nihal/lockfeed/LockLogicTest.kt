@@ -126,6 +126,32 @@ class LockLogicTest {
         assertEquals(75_000L, left.countedMs + saved.countedMs)
     }
 
+    @Test fun overlayCoversUsageOnlyWhenItHasDrawnForThatApp() {
+        assertFalse(UsageVisit.overlayDrawnOver(null, "yt", drawn = true))
+        assertFalse(UsageVisit.overlayDrawnOver("yt", "yt", drawn = false))
+        assertFalse(UsageVisit.overlayDrawnOver("yt", "maps", drawn = true))
+        assertTrue(UsageVisit.overlayDrawnOver("yt", "yt", drawn = true))
+    }
+
+    @Test fun aSuppressedOverlayDoesNotRemoveAppTime() {
+        val (counted, state) = visit(
+            Triple(20_000L, false, false),
+            Triple(90_000L, false, true),
+        )
+        assertEquals(90_000L, counted)
+        assertFalse(state.covered)
+    }
+
+    @Test fun accountingTheDismissalLateDropsUseAfterTheQuiz() {
+        val prompt = UsageVisit.step(UsageVisit.State(0L, false), 10_000L, covering = true, force = false, minute)
+        val onTime = UsageVisit.step(prompt.state, 40_000L, covering = false, force = false, minute)
+        val after = UsageVisit.step(onTime.state, 55_000L, covering = false, force = true, minute)
+        assertEquals(25_000L, prompt.countedMs + onTime.countedMs + after.countedMs)
+        // A later poll used as the uncover time drops the use between dismissal and that poll.
+        val late = UsageVisit.step(prompt.state, 55_000L, covering = false, force = false, minute)
+        assertEquals(0L, late.countedMs)
+    }
+
     @Test fun quizOverlayTimeIsNotCounted() {
         val (counted, state) = visit(
             Triple(20_000L, true, false),

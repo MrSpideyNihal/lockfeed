@@ -5,10 +5,18 @@ package com.nihal.lockfeed
  *
  * The quiz overlay covers the app without another app coming to the front, so the visit stays open.
  * Time before the overlay counts, time under it does not, and time after it closes counts again.
- * The caller reports [covering] on the poll that first sees the overlay, and that call is what cuts
- * the visit. Pure: the same state and inputs always give the same split, so it can be unit tested.
+ * The caller reports [covering] only once that overlay has drawn, and again at the instant it is
+ * dismissed. A window that was added but never drew is not covering. Pure: the same state and
+ * inputs always give the same split, so it can be unit tested.
  */
 object UsageVisit {
+    /**
+     * True only when this overlay has drawn over the tracked app. Owning the window is not enough:
+     * Android can accept it and still leave the app on screen.
+     */
+    fun overlayDrawnOver(ownedPkg: String?, trackedPkg: String?, drawn: Boolean): Boolean =
+        drawn && ownedPkg != null && ownedPkg == trackedPkg
+
     /** [since] is the start of the unsaved stretch. [covered] means the quiz overlay is over this app. */
     data class State(val since: Long, val covered: Boolean)
 
