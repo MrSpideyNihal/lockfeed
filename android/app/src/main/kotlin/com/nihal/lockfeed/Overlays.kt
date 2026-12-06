@@ -583,7 +583,12 @@ class BlockOverlay(
         if (root != null && this.pkg == pkg) return
         dismiss()
         // No engine, no overlay quiz. The plain cover needs neither, so the app is still locked (see below).
-        val engine = try { LockEngine.ensure(service) } catch (_: Throwable) { null }
+        val engine = try {
+            LockEngine.ensure(service)
+        } catch (e: Throwable) {
+            lockError("Starting the quiz engine", e)
+            null
+        }
         if (engine == null) {
             showNative(pkg, label)
             // showNative changed who owns the cover, and dismiss() above said nobody did. Tell the service.
@@ -618,7 +623,8 @@ class BlockOverlay(
             loading = wait
             active = WeakReference(this)
             handler.postDelayed(frameCheck, 5000)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            lockError("Showing the overlay quiz", e)
             quietly("removeView") { wm.removeView(box) }
             root = null
             view = null
@@ -684,7 +690,9 @@ class BlockOverlay(
             root = col
             this.pkg = pkg
             active = WeakReference(this)
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            // The last cover: when this fails the locked app stays open, so it must not fail silently.
+            lockError("Showing the plain cover", e)
             root = null
             this.pkg = null
         }

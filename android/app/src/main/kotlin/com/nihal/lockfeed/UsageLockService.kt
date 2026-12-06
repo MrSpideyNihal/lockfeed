@@ -81,11 +81,12 @@ class UsageLockService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             if (screenOn) {
-                val res = try { newestApp() } catch (_: Exception) { null }
+                val res = try { newestApp() } catch (e: Exception) { lockError("Reading usage events", e); null }
                 handler.post {
                     try {
                         if (res != null) onPolled(res)
-                    } catch (_: Exception) {
+                    } catch (e: Exception) {
+                        lockError("Acting on the poll", e)
                     }
                 }
             }

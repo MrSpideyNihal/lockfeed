@@ -1,5 +1,6 @@
 package com.nihal.lockfeed
 
+import android.os.SystemClock
 import android.util.Log
 
 /**
@@ -21,4 +22,18 @@ internal inline fun quietlyAny(what: String, block: () -> Unit) {
     } catch (e: Throwable) {
         Log.d("LockFeed", "$what: ${e.javaClass.simpleName}: ${e.message}")
     }
+}
+
+private val lockErrors = LogThrottle()
+
+/**
+ * An error in the lock itself, which keeps going without it: the notification can still say the lock is on
+ * while it isn't working. Unlike [quietly] this is not expected, so it is a warning with the stack trace. Some
+ * of these come back on every poll, so each kind ([what]) is logged at most once a minute.
+ * Read them with `adb logcat LockFeed:W *:S`.
+ */
+internal fun lockError(what: String, e: Throwable) {
+    val skipped = lockErrors.check(what, SystemClock.elapsedRealtime()) ?: return
+    val more = if (skipped > 0) " ($skipped more since the last one)" else ""
+    Log.w("LockFeed", "Lock error: $what failed$more", e)
 }
