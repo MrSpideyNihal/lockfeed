@@ -16,8 +16,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Set up and switched on, but not running: the phone stopped it and nothing could restart it. Opening the
-        // app fixes it right now; remember it so Home can say so and show how to stop it happening again.
+        // Set up and switched on, but not running: something stopped it and nothing could restart it. That may be
+        // the phone's battery saver or a force stop by the user; we can't tell which from here. Opening the app
+        // fixes it right now; remember it so Home can say so and show how to keep the lock running.
         val store = LockStore.get(this)
         if (UsageLockService.instance == null && UsageLockService.ready(this) && store.enabled &&
             store.lockedApps.isNotEmpty() && store.serviceEverStarted

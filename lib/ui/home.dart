@@ -192,10 +192,11 @@ class ProtectionStatus extends ChangeNotifier {
   /// Android has LockFeed in "Restricted" battery mode: the lock can't restart in the background.
   bool restricted = false;
 
-  /// When LockFeed was last opened and found the lock not running (the phone had stopped it), or null.
+  /// When LockFeed was last opened and found the lock not running, or null. The cause is unknown: the phone's
+  /// battery saver and a force stop by the user look the same from here.
   DateTime? wasOffAt;
 
-  /// Show the "your phone paused the lock" warning.
+  /// Show the "the lock was off" warning (or the Restricted battery one).
   bool get pausedWarning =>
       restricted || (wasOffAt != null && DateTime.now().difference(wasOffAt!) < const Duration(days: 3));
 
@@ -434,9 +435,11 @@ class HomeTab extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Your phone paused the lock',
-                              style: TextStyle(fontWeight: FontWeight.w700),
+                            Text(
+                              // Restricted is a cause we can see. A lock found off could be the phone or a force
+                              // stop, so that one doesn't blame the phone.
+                              status.restricted ? 'Your phone paused the lock' : 'The lock was off',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -444,7 +447,8 @@ class HomeTab extends StatelessWidget {
                                   ? 'LockFeed’s battery is set to Restricted, so the lock stops in the background and '
                                       'only comes back when you open LockFeed. Tap to set it to Unrestricted.'
                                   : 'The lock wasn’t running until you opened LockFeed just now, so locked apps opened '
-                                      'without a quiz. Tap to stop your phone doing this.',
+                                      'without a quiz. Battery saving or a force stop can do this. Tap to see how to '
+                                      'keep the lock running.',
                               style: const TextStyle(fontSize: 13, height: 1.3),
                             ),
                           ],
