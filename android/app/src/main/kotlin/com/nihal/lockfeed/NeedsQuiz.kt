@@ -29,6 +29,18 @@ object NeedsQuiz {
         val pinGuarded: Set<String> = LockStore.PIN_GUARDED,
     )
 
+    /**
+     * Ultra lock and the detox flag, sampled in the old order. [inUltraLock] is read first because
+     * it checks the detox clock itself. The detox flag is the later read, so a detox that ends
+     * between them is not still on.
+     */
+    internal class DetoxFlags(val inUltraLock: Boolean, val inDetox: Boolean)
+
+    internal fun readUltraLockThenDetox(
+        inUltraLock: () -> Boolean,
+        inDetox: () -> Boolean,
+    ): DetoxFlags = DetoxFlags(inUltraLock = inUltraLock(), inDetox = inDetox())
+
     /** True when [input] should currently be guarded by a quiz. */
     fun decide(input: Input): Boolean = with(input) {
         val sessionOk = pkg == sessionPkg && (sessionUntilMs == 0L || nowMs < sessionUntilMs)

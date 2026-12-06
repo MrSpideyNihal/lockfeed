@@ -8,10 +8,7 @@ import java.util.Calendar
  * Native source of truth for everything the lock service needs to decide
  * whether an app should be locked. Read on every window change, so keep it cheap.
  */
-class LockStore private constructor(context: Context) {
-
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("lockfeed_native", Context.MODE_PRIVATE)
+class LockStore internal constructor(private val prefs: SharedPreferences) {
 
     @Volatile private var lockedCache: Set<String>? = null
 
@@ -182,6 +179,7 @@ class LockStore private constructor(context: Context) {
     /** True when [pkg] should currently be guarded by a quiz. The rules live in [NeedsQuiz]. */
     fun needsQuiz(pkg: String, essentials: Set<String> = emptySet()): Boolean {
         val now = System.currentTimeMillis()
+        val detoxFlags = NeedsQuiz.readUltraLockThenDetox({ inUltraLock }, { inDetox })
         return NeedsQuiz.decide(
             NeedsQuiz.Input(
                 pkg = pkg,
@@ -189,8 +187,8 @@ class LockStore private constructor(context: Context) {
                 essentials = essentials,
                 lockedApps = lockedApps,
                 enabled = enabled,
-                inDetox = inDetox,
-                inUltraLock = inUltraLock,
+                inDetox = detoxFlags.inDetox,
+                inUltraLock = detoxFlags.inUltraLock,
                 detoxAll = detoxAll,
                 pinGuard = pinGuard,
                 sessionPkg = sessionPkg,
@@ -517,6 +515,10 @@ class LockStore private constructor(context: Context) {
         @Volatile private var instance: LockStore? = null
 
         fun get(context: Context): LockStore =
-            instance ?: synchronized(this) { instance ?: LockStore(context).also { instance = it } }
+            instance ?: synchronized(this) {
+                instance ?: LockStore(
+                    context.applicationContext.getSharedPreferences("lockfeed_native", Context.MODE_PRIVATE),
+                ).also { instance = it }
+            }
     }
 }

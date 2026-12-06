@@ -1,10 +1,13 @@
 package com.nihal.lockfeed
 
+import android.content.SharedPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.lang.reflect.InvocationHandler
+import java.lang.reflect.Proxy
 
 class LockLogicTest {
     private val self = "com.lockfeed.myapp"
@@ -416,5 +419,110 @@ class LockLogicTest {
         assertTrue(reads("limit", "schedule", "unlock", unlockedUntilMs = 0L))
         assertFalse(reads("limit", "schedule", "unlock", unlockedUntilMs = now + 1))
         assertTrue(reads("limit", "schedule", "unlock", unlockedUntilMs = now))
+    }
+
+    @Test fun detoxThatEndsAfterTheUltraReadDoesNotForceAQuiz() {
+        // Same shape as LockStore: ultra lock reads the detox clock, then detox is read again.
+        // The window ends between those reads.
+        var now = 1_000L
+        val until = 1_500L
+        var reads = 0
+        fun inDetox(): Boolean {
+            val on = now < until
+            if (reads++ == 0) now = until
+            return on
+        }
+        fun inUltraLock() = inDetox() && true
+
+        val flags = NeedsQuiz.readUltraLockThenDetox(::inUltraLock, ::inDetox)
+
+        assertTrue(flags.inUltraLock)
+        assertFalse(flags.inDetox)
+        // A locked app outside the schedule stays open once the later read says detox is over.
+        assertFalse(quiz(inUltraLock = flags.inUltraLock, inDetox = flags.inDetox, withinSchedule = false))
+        // Settings was already in ultra lock on the first read, which is where the old code returned.
+        assertTrue(quiz(
+            pkg = settings,
+            inUltraLock = flags.inUltraLock,
+            inDetox = flags.inDetox,
+            lockedApps = emptySet(),
+            enabled = false,
+            withinSchedule = false,
+        ))
+    }
+
+    @Test fun activeAndFinishedDetoxStayTheSameWhenTheClockDoesNotMove() {
+        fun sample(now: Long, until: Long, hard: Boolean): NeedsQuiz.DetoxFlags {
+            fun inDetox() = now < until
+            fun inUltraLock() = inDetox() && hard
+            return NeedsQuiz.readUltraLockThenDetox(::inUltraLock, ::inDetox)
+        }
+
+        val activeUltra = sample(now = 1_000L, until = 5_000L, hard = true)
+        assertTrue(activeUltra.inUltraLock)
+        assertTrue(activeUltra.inDetox)
+        assertTrue(quiz(inDetox = activeUltra.inDetox, inUltraLock = activeUltra.inUltraLock))
+        assertTrue(quiz(
+            pkg = settings,
+            inDetox = activeUltra.inDetox,
+            inUltraLock = activeUltra.inUltraLock,
+            lockedApps = emptySet(),
+            enabled = false,
+        ))
+
+        val activeDetox = sample(now = 1_000L, until = 5_000L, hard = false)
+        assertFalse(activeDetox.inUltraLock)
+        assertTrue(activeDetox.inDetox)
+        assertTrue(quiz(inDetox = activeDetox.inDetox, inUltraLock = activeDetox.inUltraLock))
+        assertFalse(quiz(
+            pkg = settings,
+            inDetox = activeDetox.inDetox,
+            inUltraLock = activeDetox.inUltraLock,
+            lockedApps = emptySet(),
+            enabled = false,
+            withinSchedule = false,
+        ))
+
+        val finished = sample(now = 5_000L, until = 5_000L, hard = true)
+        assertFalse(finished.inUltraLock)
+        assertFalse(finished.inDetox)
+        assertFalse(quiz(inDetox = finished.inDetox, inUltraLock = finished.inUltraLock, withinSchedule = false))
+    }
+
+    @Test fun needsQuizReadsUltraLockBeforeDetox() {
+        // Calls the real needsQuiz wiring. Detox is on and ultra lock is off, so the two getters
+        // disagree. Swapping the lambdas swaps those answers: the locked app would open and Settings
+        // would be quizzed.
+        val store = LockStore(prefs(mapOf(
+            "locked_apps" to setOf(yt),
+            "enabled" to false,
+            "detox_until" to Long.MAX_VALUE,
+            "detox_hard" to false,
+        )))
+        assertTrue(store.needsQuiz(yt))
+        assertFalse(store.needsQuiz(settings))
+    }
+
+    private fun prefs(values: Map<String, Any?>): SharedPreferences {
+        val handler = InvocationHandler { proxy, method, args ->
+            val key = args?.getOrNull(0) as? String
+            when (method.name) {
+                "hashCode" -> System.identityHashCode(proxy)
+                "equals" -> proxy === args?.getOrNull(0)
+                "toString" -> "prefs"
+                "getAll" -> values.toMutableMap()
+                "contains" -> key in values
+                "getString", "getStringSet" -> if (key != null && key in values) values[key] else args?.getOrNull(1)
+                "getInt", "getLong", "getFloat", "getBoolean" ->
+                    if (key != null && key in values) values[key] else args?.getOrNull(1)
+                "edit" -> error("not used")
+                else -> null
+            }
+        }
+        return Proxy.newProxyInstance(
+            SharedPreferences::class.java.classLoader,
+            arrayOf(SharedPreferences::class.java),
+            handler,
+        ) as SharedPreferences
     }
 }
