@@ -230,4 +230,191 @@ class LockLogicTest {
         assertFalse(LockStore.inWindow(17 * 60, 9 * 60, 17 * 60))
         assertTrue(LockStore.inWindow(5, 600, 600))
     }
+
+    private val settings = "com.android.settings"
+    private val now = 10_000L
+
+    private fun quiz(
+        pkg: String = yt,
+        nowMs: Long = now,
+        essentials: Set<String> = emptySet(),
+        lockedApps: Set<String> = setOf(yt),
+        enabled: Boolean = true,
+        inDetox: Boolean = false,
+        inUltraLock: Boolean = false,
+        detoxAll: Boolean = false,
+        pinGuard: Boolean = false,
+        sessionPkg: String? = null,
+        sessionUntilMs: Long = 0L,
+        unlockedUntilMs: Long = 0L,
+        limitReached: Boolean = false,
+        withinSchedule: Boolean = true,
+    ) = NeedsQuiz.decide(
+        NeedsQuiz.Input(
+            pkg = pkg,
+            nowMs = nowMs,
+            essentials = essentials,
+            lockedApps = lockedApps,
+            enabled = enabled,
+            inDetox = inDetox,
+            inUltraLock = inUltraLock,
+            detoxAll = detoxAll,
+            pinGuard = pinGuard,
+            sessionPkg = sessionPkg,
+            sessionUntilMs = sessionUntilMs,
+            limitReached = { limitReached },
+            withinSchedule = { withinSchedule },
+            unlockedUntil = { unlockedUntilMs },
+        ),
+    )
+
+    @Test fun ultraLockQuizzesSettingsEvenDuringASession() {
+        assertTrue(quiz(
+            pkg = settings,
+            inUltraLock = true,
+            sessionPkg = settings,
+            sessionUntilMs = 0L,
+            enabled = false,
+            lockedApps = emptySet(),
+        ))
+        // Ultra lock does not force a normal app; an open session still lets it through.
+        assertFalse(quiz(inUltraLock = true, sessionPkg = yt, sessionUntilMs = 0L))
+    }
+
+    @Test fun parentPinQuizzesSettingsOnlyWhenTheSessionIsClosed() {
+        assertFalse(quiz(pkg = settings, pinGuard = true, sessionPkg = settings, sessionUntilMs = 0L, enabled = false, withinSchedule = false))
+        assertFalse(quiz(pkg = settings, pinGuard = true, sessionPkg = settings, sessionUntilMs = now + 1))
+        // The window is closed at the exact end time, and these screens are asked even when the lock is off.
+        assertTrue(quiz(pkg = settings, pinGuard = true, sessionPkg = settings, sessionUntilMs = now, enabled = false, lockedApps = emptySet(), withinSchedule = false))
+        assertTrue(quiz(pkg = settings, pinGuard = true, lockedApps = emptySet(), withinSchedule = false))
+    }
+
+    @Test fun anOpenDetoxSessionLetsTheAppThrough() {
+        assertFalse(quiz(inDetox = true, sessionPkg = yt, sessionUntilMs = 0L))
+        assertFalse(quiz(inDetox = true, sessionPkg = yt, sessionUntilMs = now + 1))
+    }
+
+    @Test fun detoxQuizzesALockedApp() {
+        assertTrue(quiz(inDetox = true))
+    }
+
+    @Test fun detoxQuizzesOtherAppsOnlyWhenTheWholePhoneIsBlocked() {
+        val other = "com.whatsapp"
+        assertFalse(quiz(pkg = other, inDetox = true, detoxAll = false))
+        assertTrue(quiz(pkg = other, inDetox = true, detoxAll = true))
+        assertFalse(quiz(pkg = other, inDetox = true, detoxAll = true, essentials = setOf(other)))
+    }
+
+    @Test fun detoxStillQuizzesALockedAppWhenTheLockIsOff() {
+        assertTrue(quiz(inDetox = true, enabled = false))
+    }
+
+    @Test fun anOpenDetoxSessionBeatsAUsedUpDailyLimit() {
+        assertFalse(quiz(inDetox = true, sessionPkg = yt, sessionUntilMs = 0L, limitReached = true))
+    }
+
+    @Test fun anAppThatIsNotLockedOpens() {
+        assertFalse(quiz(pkg = "com.whatsapp", limitReached = true))
+    }
+
+    @Test fun theLockBeingOffOpens() {
+        assertFalse(quiz(enabled = false, limitReached = true))
+    }
+
+    @Test fun aUsedUpDailyLimitQuizzes() {
+        // Used up before the schedule or a leftover unlock can open it.
+        assertTrue(quiz(limitReached = true, withinSchedule = false, unlockedUntilMs = now + 1))
+    }
+
+    @Test fun outsideTheScheduleOpens() {
+        assertFalse(quiz(withinSchedule = false, unlockedUntilMs = 0L))
+    }
+
+    @Test fun anOpenSessionLetsTheAppThrough() {
+        assertFalse(quiz(sessionPkg = yt, sessionUntilMs = 0L, unlockedUntilMs = 0L))
+        assertFalse(quiz(sessionPkg = yt, sessionUntilMs = now + 1, unlockedUntilMs = 0L))
+        // Another app's session does not count, and the window is closed at the exact end time.
+        assertTrue(quiz(sessionPkg = "com.whatsapp", sessionUntilMs = 0L, unlockedUntilMs = 0L))
+        assertTrue(quiz(sessionPkg = yt, sessionUntilMs = now, unlockedUntilMs = 0L))
+    }
+
+    @Test fun noUnlockTimeQuizzes() {
+        assertTrue(quiz(unlockedUntilMs = 0L))
+    }
+
+    @Test fun aFutureUnlockOpens() {
+        assertFalse(quiz(unlockedUntilMs = now + 1))
+    }
+
+    @Test fun aPastUnlockQuizzes() {
+        assertTrue(quiz(unlockedUntilMs = now - 1))
+        assertTrue(quiz(unlockedUntilMs = now))
+    }
+
+    @Test fun aNonLaunchableAppCountsAsItsOwnEssential() {
+        // UsageLockService passes the app itself as the only essential when it is not launchable.
+        val shade = "com.android.systemui"
+        assertFalse(quiz(pkg = shade, inDetox = true, detoxAll = true, lockedApps = emptySet(), essentials = setOf(shade)))
+    }
+
+    @Test fun dailyLimitScheduleAndUnlockAreReadOnlyOnTheirBranch() {
+        fun reads(
+            vararg touched: String,
+            pkg: String = yt,
+            essentials: Set<String> = emptySet(),
+            lockedApps: Set<String> = setOf(yt),
+            enabled: Boolean = true,
+            inDetox: Boolean = false,
+            inUltraLock: Boolean = false,
+            detoxAll: Boolean = false,
+            pinGuard: Boolean = false,
+            sessionPkg: String? = null,
+            sessionUntilMs: Long = 0L,
+            unlockedUntilMs: Long = 0L,
+            limitReached: Boolean = false,
+            withinSchedule: Boolean = true,
+        ): Boolean {
+            val seen = mutableListOf<String>()
+            val result = NeedsQuiz.decide(
+                NeedsQuiz.Input(
+                    pkg = pkg,
+                    nowMs = now,
+                    essentials = essentials,
+                    lockedApps = lockedApps,
+                    enabled = enabled,
+                    inDetox = inDetox,
+                    inUltraLock = inUltraLock,
+                    detoxAll = detoxAll,
+                    pinGuard = pinGuard,
+                    sessionPkg = sessionPkg,
+                    sessionUntilMs = sessionUntilMs,
+                    limitReached = { seen += "limit"; limitReached },
+                    withinSchedule = { seen += "schedule"; withinSchedule },
+                    unlockedUntil = { seen += "unlock"; unlockedUntilMs },
+                ),
+            )
+            assertEquals(touched.toList(), seen)
+            return result
+        }
+
+        assertTrue(reads(pkg = settings, inUltraLock = true, sessionPkg = settings, enabled = false, lockedApps = emptySet()))
+        // Ultra lock only forces Settings. A normal app still reaches the daily limit and the schedule, then an open session stops before the unlock time.
+        assertFalse(reads("limit", "schedule", inUltraLock = true, sessionPkg = yt))
+        assertFalse(reads(pkg = settings, pinGuard = true, sessionPkg = settings, enabled = false))
+        assertTrue(reads(pkg = settings, pinGuard = true, lockedApps = emptySet(), enabled = false, withinSchedule = false))
+        assertFalse(reads(inDetox = true, sessionPkg = yt, limitReached = true))
+        assertTrue(reads(inDetox = true))
+        assertTrue(reads(inDetox = true, enabled = false))
+        assertFalse(reads(pkg = "com.whatsapp", inDetox = true))
+        assertTrue(reads(pkg = "com.whatsapp", inDetox = true, detoxAll = true))
+        assertFalse(reads(pkg = "com.whatsapp", inDetox = true, detoxAll = true, essentials = setOf("com.whatsapp")))
+        assertFalse(reads(pkg = "com.whatsapp", limitReached = true))
+        assertFalse(reads(enabled = false, limitReached = true))
+        assertTrue(reads("limit", limitReached = true, withinSchedule = false, unlockedUntilMs = now + 1))
+        assertFalse(reads("limit", "schedule", withinSchedule = false, unlockedUntilMs = 0L))
+        assertFalse(reads("limit", "schedule", sessionPkg = yt, unlockedUntilMs = 0L))
+        assertTrue(reads("limit", "schedule", "unlock", unlockedUntilMs = 0L))
+        assertFalse(reads("limit", "schedule", "unlock", unlockedUntilMs = now + 1))
+        assertTrue(reads("limit", "schedule", "unlock", unlockedUntilMs = now))
+    }
 }
