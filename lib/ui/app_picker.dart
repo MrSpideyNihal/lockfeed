@@ -52,9 +52,19 @@ class _AppPickerListState extends State<AppPickerList> {
     });
   }
 
+  /// How many selected apps count towards [AppPickerList.limit]: only the ones listed here. A locked app that
+  /// was uninstalled isn't listed, so it can't be unticked and must not use up a slot. It stays in the set, so
+  /// it is locked again if it comes back.
+  int get _counted {
+    final apps = _apps;
+    if (apps == null) return widget.selected.length;
+    final listed = {for (final a in apps) a.package};
+    return widget.selected.where(listed.contains).length;
+  }
+
   void _toggle(String pkg, bool on) {
     final limit = widget.limit;
-    if (on && limit != null && widget.selected.length >= limit) {
+    if (on && limit != null && _counted >= limit) {
       widget.onLimit?.call();
       return;
     }
