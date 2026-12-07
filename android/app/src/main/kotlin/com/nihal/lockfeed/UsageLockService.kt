@@ -43,8 +43,11 @@ class UsageLockService : Service() {
     private lateinit var island: IslandOverlay
     private lateinit var blocker: BlockOverlay
 
-    @Volatile private var lastQuery = 0L
+    /** The usage events each poll reads: wide enough for late ones, and each launch acted on once. */
+    private val window = UsageWindow()
     @Volatile private var front: String? = null
+    /** Main thread only. The event time of the resume that brought [front] in, or 0 when it came without one. */
+    private var frontResumeAt = 0L
     private var gatePkg: String? = null
     private var gateAt = 0L
     /** Main thread only. */
@@ -84,7 +87,14 @@ class UsageLockService : Service() {
                 val res = try { newestApp() } catch (e: Exception) { lockError("Reading usage events", e); null }
                 handler.post {
                     try {
-                        if (res != null) onPolled(res)
+                        if (res != null) {
+                            // The clock moved: the visit so far is stamped on the old one and cannot be judged.
+                            if (res.beganAgain) leave.reset()
+                            onPolled(res)
+                            // Only once the main thread has applied it: if that threw, the event has to come
+                            // back on the next poll instead of being spent on a poll that changed nothing.
+                            window.take(res.newestAt, res.gen)
+                        }
                     } catch (e: Exception) {
                         lockError("Acting on the poll", e)
                     }
@@ -115,7 +125,7 @@ class UsageLockService : Service() {
                     // Phone put down for a while: an unlock shouldn't still be running when it's picked up again.
                     if (off > 0 && SystemClock.elapsedRealtime() - off >= RELOCK_AFTER_IDLE_MS) store.revokeAll()
                     // Look again from a little before now, so the app shown after unlocking is noticed.
-                    lastQuery = System.currentTimeMillis() - 1_000
+                    window.restart()
                 }
             }
         }
@@ -147,7 +157,7 @@ class UsageLockService : Service() {
             store.overlayGateVersion = version
         }
         refreshApps()
-        lastQuery = System.currentTimeMillis() - 10_000
+        window.restart()
         val f = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_SCREEN_ON) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screen, f, RECEIVER_NOT_EXPORTED) else registerReceiver(screen, f)
         pollHandler.post(tick)
@@ -176,12 +186,14 @@ class UsageLockService : Service() {
     private class Poll(
         val newest: String?, val newestAt: Long, val frontEvents: List<LeaveDetector.Event>,
         val pauses: Map<String, Long>, val homeLeft: Boolean,
+        /** Which window generation this poll came from, and whether that window began again on a new clock. */
+        val gen: Int, val beganAgain: Boolean,
     )
 
     private fun newestApp(): Poll {
         val now = System.currentTimeMillis()
-        val events = usm.queryEvents(lastQuery - 1_500, now)
-        lastQuery = now
+        val events = usm.queryEvents(window.start(now), now)
+        val gen = window.gen
         val e = UsageEvents.Event()
         var newest: String? = null
         var newestAt = 0L
@@ -196,7 +208,9 @@ class UsageLockService : Service() {
             events.getNextEvent(e)
             val resumed = e.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND ||
                 (Build.VERSION.SDK_INT >= 29 && e.eventType == UsageEvents.Event.ACTIVITY_RESUMED)
-            if (resumed && e.packageName !in ignored) {
+            // Only a resume newer than the newest one already acted on: the window is wide, so every poll
+            // re-reads the last few seconds, and a batch can come back out of order. See UsageWindow.
+            if (resumed && e.packageName !in ignored && window.isNews(e.timeStamp) && e.timeStamp >= newestAt) {
                 newest = e.packageName
                 newestAt = e.timeStamp
             }
@@ -204,8 +218,15 @@ class UsageLockService : Service() {
                     e.eventType == UsageEvents.Event.ACTIVITY_STOPPED)
             ) {
                 val p = e.packageName
+                // The map is always filled: a launcher that resumes after this pause has to be recognised as one
+                // that came up and went away inside the batch, even when the pause itself was read before.
                 if (e.timeStamp > (pauses[p] ?: 0L)) pauses[p] = e.timeStamp
-                if (p in h) homeLeft = true
+                // The recents peek reads "a launcher paused" as the user coming back, so a launcher pause is
+                // reported once and never again: a re-read must not look like a second exit. See UsageWindow.
+                if (p in h && window.isNewsPause(p, e.timeStamp)) {
+                    homeLeft = true
+                    window.takePause(p, e.timeStamp)
+                }
             }
             if (e.packageName == f && Build.VERSION.SDK_INT >= 29) {
                 val stopped = e.eventType == UsageEvents.Event.ACTIVITY_STOPPED
@@ -215,9 +236,10 @@ class UsageLockService : Service() {
         // A launcher that came up and went away within this batch (a quick look at Recents): nothing new is in
         // front. A launcher that paused before another app resumed is just the normal hand-over.
         val n = newest
-        if (n != null && n in h && (pauses[n] ?: 0L) >= newestAt) newest = null
+        if (window.cameUpAndWentAgain(n, newestAt, pauses, h)) newest = null
         else if (newest != null) homeLeft = false
-        return Poll(newest, newestAt, frontEvents, pauses, homeLeft)
+        // The resume watermark moves on the main thread, once the poll has been applied. See tick.
+        return Poll(newest, newestAt, frontEvents, pauses, homeLeft, gen, window.beganAgain)
     }
 
     /** On the main thread. */
@@ -225,7 +247,7 @@ class UsageLockService : Service() {
         tickScroll()
         val back = peek.update(poll.newest, poll.newestAt, front, homes, poll.pauses, poll.homeLeft)
         val pkg = back ?: poll.newest
-        if (back == null && leave.update(pkg, front, packageName, poll.frontEvents, System.currentTimeMillis())) {
+        if (back == null && leave.update(pkg, front, packageName, poll.frontEvents, System.currentTimeMillis(), frontResumeAt)) {
             // Left through Recents or similar: end the visit, so coming back asks again where it should.
             store.onForeground("")
             flushScroll()
@@ -235,6 +257,10 @@ class UsageLockService : Service() {
             return
         }
         if (pkg != null && pkg != front) {
+            // The resume that brought this app in, so the leave check can tell the app's own screens from the
+            // history before it. A Recents return has no resume of its own, so it gets 0 and the check falls
+            // back to the overlap the poll used to read.
+            frontResumeAt = if (back == null) poll.newestAt else 0L
             onFront(pkg)
         } else {
             front?.let { stillOpen(it) }
